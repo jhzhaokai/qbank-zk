@@ -84,6 +84,57 @@ def rank(text):
     return best, best_r
 
 
+def extract_options(text):
+    opts = {}
+    for line in str(text or '').splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        m = re.match(r'^([A-Fa-fＡ-Ｆａ-ｆ])\s*[.、,，:：)）]?\s*(.+?)\s*$', line)
+        if not m:
+            continue
+        k = m.group(1)
+        if 'Ａ' <= k <= 'Ｆ' or 'ａ' <= k <= 'ｆ':
+            k = chr(ord(k) - 0xFEE0)
+        k = k.upper()
+        t = m.group(2).strip()
+        if len(t) >= 2:
+            opts[k] = t
+    return opts
+
+
+def map_letters(d, text):
+    if not d or d.get('t') == '判断题' or not d.get('k'):
+        return ''
+    opts = extract_options(text)
+    if not opts:
+        return ''
+    parts = [p.strip() for p in re.split(r'[｜|]', str(d.get('a') or '')) if p.strip()]
+    if not parts:
+        return ''
+    letters = []
+    for p in parts:
+        pn = norm(p)
+        if not pn:
+            return ''
+        best_k, best_s = None, 0.0
+        for k, v in opts.items():
+            vn = norm(v)
+            if pn == vn:
+                s = 1.0
+            elif pn in vn or vn in pn:
+                s = 0.95
+            else:
+                s = jac(grams(pn), grams(vn))
+            if s > best_s:
+                best_s, best_k = s, k
+        if not best_k or best_s < 0.55:
+            return ''
+        letters.append(best_k)
+    letters = sorted(set(letters), key=lambda x: 'ABCDEF'.index(x))
+    return ''.join(letters)
+
+
 def answer(text):
     d, r = rank(text)
     if not d or r < 0.5:
@@ -92,7 +143,11 @@ def answer(text):
             near = "\n最接近：#%s %s（匹配度 %.2f）" % (d['n'], d['q'][:24], r)
         return "题库中未收录该题（%d 题）\n没有给答案，请人工判断。%s" % (len(DATA), near)
     ans_text = str(d.get('a') or '').replace('｜', '；')
-    head = "答案：%s" % ans_text
+    letters = map_letters(d, text)
+    if d.get('t') != '判断题' and letters:
+        head = "答案：%s（%s）" % ('、'.join(letters), ans_text)
+    else:
+        head = "答案：%s" % ans_text
     return "%s\n\n#%s · %s  匹配度 %d%%\n%s" % (
         head, d['n'], d['t'], int(r * 100), d['q'][:90])
 
