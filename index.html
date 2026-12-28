@@ -79,7 +79,7 @@ const out=document.getElementById("out"), sum=document.getElementById("sum"), ta
 dw();
 function dw(){
   const q=ta.value.trim(), nq=norm(q);
-  if(!q){out.innerHTML='<div class="empty">输入题干关键词即可检索<br>例：总轴限 / 手持天线 / 称台故障</div>';sum.textContent="";return}
+  if(!q){out.innerHTML='<div class="empty">输入题干关键词即可检索<br/>例：总轴限 / 手持天线 / 称台故障</div>';sum.textContent="";return}
   const qg=grams(nq);
   let list=DATA.filter(d=>!TYPE||d.t===TYPE).map(d=>{const r=ratio(nq,norm(d.q));return {d,sc:score(d,qg)*0.6+r*100,r}});
   list=list.filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc);
