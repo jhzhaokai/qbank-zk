@@ -43,6 +43,18 @@ function dw(){
 }
 function esc(s){return (s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 ta.addEventListener("input",dw);
+// —— 从剪贴板读取题干（快捷指令先用「拷贝到剪贴板」写入） ——
+const clipbtn=document.getElementById("clipbtn");
+async function fromClipboard(){
+  try{
+    const t=await navigator.clipboard.readText();
+    if(!t || !t.trim()){ alert("剪贴板里没有文字。请先在快捷指令里执行“拷贝到剪贴板”。"); return; }
+    ta.value=t; dw(); ta.blur(); document.body.classList.add("auto");
+  }catch(e){
+    alert("读取剪贴板失败："+(e.message||e)+"\n可以长按输入框手动粘贴，或在 Safari 里允许粘贴。");
+  }
+}
+if(clipbtn) clipbtn.addEventListener("click", fromClipboard);
 document.getElementById("chips").addEventListener("click",e=>{
   const b=e.target.closest(".chip"); if(!b)return;
   document.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));
@@ -61,5 +73,11 @@ const SEEDED=!/^__QUERY/.test(SEED);
     document.body.classList.add("auto");
     setTimeout(()=>{const h=document.querySelector("header");
       if(h && h.offsetHeight) window.scrollTo(0,Math.max(0,h.offsetHeight-6))},30);
+  } else if(/[?&]clip=1/.test(location.search) && navigator.clipboard && navigator.clipboard.readText) {
+    navigator.clipboard.readText().then(t=>{
+      if(t && t.trim()){
+        ta.value=t; dw(); ta.blur(); document.body.classList.add("auto");
+      }
+    }).catch(()=>{});
   }
 })();
