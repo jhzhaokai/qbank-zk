@@ -163,7 +163,7 @@ def answer(text):
     ans_text = str(d.get('a') or '').replace('｜', '；')
     letters = map_letters(d, text)
     if d.get('t') != '判断题' and letters:
-        head = "答案：%s（%s）" % ('、'.join(letters), ans_text)
+        head = "答案：%s" % ('、'.join(letters))
     else:
         head = "答案：%s" % ans_text
     return head
