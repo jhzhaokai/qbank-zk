@@ -77,15 +77,50 @@ function ratio(a,b){ // 归一化后的最长公共比例近似（用二元组 J
   const ga=grams(a),gb=grams(b);let inter=0;ga.forEach(g=>{if(gb.has(g))inter++});
   return 2*inter/(ga.size+gb.size||1);
 }
+const DQ=DATA.map(d=>norm(d.q)), DG=DATA.map(d=>grams(d.q));
+function ratioPre(cn,cg,i){
+  const bn=DQ[i]; if(!cn||!bn)return 0; if(cn===bn)return 1;
+  if(bn.indexOf(cn)>=0)return Math.max(0.95, cn.length/bn.length);
+  if(cn.indexOf(bn)>=0)return Math.max(0.95, bn.length/cn.length);
+  let inter=0; cg.forEach(g=>{if(DG[i].has(g))inter++});
+  return 2*inter/((cg.size+DG[i].size)||1);
+}
+// 整屏截图 OCR 会带杂字，切成多种候选片段分别比，取最像的那段
+function candidates(text){
+  const out=[],seen=new Set();
+  const add=s=>{ s=String(s||"")
+    .replace(/^\s*第\s*[0-9一二三四五六七八九十]+\s*题\s*/,"")
+    .replace(/^\s*[0-9一二三四五六七八九十]+[.、）)]?\s*/,"")
+    .replace(/^\s*(考试中|剩余时间|倒计时|单选题|多选题|判断题)\s*[0-9:\s]*/,"")
+    .replace(/^[\s|·\-—=*#]+/,"").replace(/[\s|·\-—=*#]+$/,"");
+    if(s.length<5||seen.has(s))return; seen.add(s); out.push(s);
+  };
+  text=String(text||"").trim().slice(0,3000);
+  add(text);
+  const lines=text.split(/[\n\r]+/).map(l=>l.trim()).filter(Boolean);
+  lines.forEach(add);
+  for(let i=0;i<lines.length-1;i++) add(lines[i]+lines[i+1]);
+  for(let i=0;i<lines.length-2;i++) add(lines[i]+lines[i+1]+lines[i+2]);
+  let pieces; try{pieces=text.split(/[\n\r。！？；;]|(?<=[）)])|(?=第\s*\d+\s*题)|(?<=[?？])/);}catch(e){pieces=text.split(/[\n\r。！？；;]/);}
+  pieces.forEach(add);
+  return out.slice(0,60);
+}
 let TYPE="";
 const out=document.getElementById("out"), sum=document.getElementById("sum"), ta=document.getElementById("q");
 dw();
 function dw(){
   const q=ta.value.trim(), nq=norm(q);
   if(!q){out.innerHTML='<div class="empty">输入题干关键词即可检索<br/>例：总轴限 / 手持天线 / 称台故障</div>';sum.textContent="";return}
-  const qg=grams(nq);
-  let list=DATA.filter(d=>!TYPE||d.t===TYPE).map(d=>{const r=ratio(nq,norm(d.q));return {d,sc:score(d,qg)*0.6+r*100,r}});
-  list=list.filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc);
+  let cands=candidates(q).map(c=>{const cn=norm(c);return {cn,cg:grams(cn)}}).filter(x=>x.cn.length>=4&&x.cg.size);
+  if(!cands.length)cands=[{cn:nq,cg:grams(nq)}];
+  let list=[];
+  DATA.forEach((d,i)=>{
+    if(TYPE && d.t!==TYPE)return;
+    let r=0;
+    for(const c of cands){const x=ratioPre(c.cn,c.cg,i); if(x>r)r=x;}
+    if(r>0)list.push({d,r,sc:r*100});
+  });
+  list.sort((a,b)=>b.sc-a.sc);
   if(!list.length){out.innerHTML='<div class="warn">题库未收录该题，未找到任何匹配。</div>';sum.textContent="";return}
   const best=list[0].r, top=list.slice(0,5);
   let h="";
@@ -98,8 +133,9 @@ function dw(){
     h+='<div class="card"><div class="meta">#'+d.n+' · '+d.t+'</div><div class="q">'+esc(d.q)+'</div>';
     for(const k of ["A","B","C","D","E","F"]) if(d.o[k]!==undefined)
       h+='<div class="opt'+(ks.has(k)?' hit':'')+'"><span class="k">'+k+'</span><span>'+esc(d.o[k])+'</span></div>';
-    h+= d.k&&d.k.length ? '<div class="ans">答案：'+d.k.join("")+' <small>（'+esc(d.a)+'）</small></div>'
-                        : '<div class="ans">答案：'+esc(d.a)+'</div>';
+    const ansText=String(d.a||"").split("｜").join("；");
+    h+= d.k&&d.k.length ? '<div class="ans">答案：'+esc(ansText)+' <small>（题库字母：'+d.k.join("")+'）</small></div>'
+                        : '<div class="ans">答案：'+esc(ansText)+'</div>';
     h+='</div>';
   });
   out.innerHTML=h;
