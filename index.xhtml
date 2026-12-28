@@ -134,8 +134,7 @@ function dw(){
     for(const k of ["A","B","C","D","E","F"]) if(d.o[k]!==undefined)
       h+='<div class="opt'+(ks.has(k)?' hit':'')+'"><span class="k">'+k+'</span><span>'+esc(d.o[k])+'</span></div>';
     const ansText=String(d.a||"").split("｜").join("；");
-    h+= d.k&&d.k.length ? '<div class="ans">答案：'+esc(ansText)+' <small>（题库字母：'+d.k.join("")+'）</small></div>'
-                        : '<div class="ans">答案：'+esc(ansText)+'</div>';
+    h+= '<div class="ans">答案：'+esc(ansText)+'</div>';
     h+='</div>';
   });
   out.innerHTML=h;
