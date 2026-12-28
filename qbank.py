@@ -84,22 +84,40 @@ def rank(text):
     return best, best_r
 
 
+def _ascii_letter(ch):
+    if 'Ａ' <= ch <= 'Ｆ' or 'ａ' <= ch <= 'ｆ':
+        ch = chr(ord(ch) - 0xFEE0)
+    return ch.upper()
+
+
 def extract_options(text):
+    """支持两种排版：'A 选项文字' 和 单独的 'A' 换行后跟选项文字。"""
     opts = {}
-    for line in str(text or '').splitlines():
-        line = line.strip()
-        if not line:
+    lines = [l.strip() for l in str(text or '').splitlines() if l.strip()]
+    label_only = re.compile(r'^([A-Fa-fＡ-Ｆａ-ｆ])\s*[.、,，:：)）]?\s*$')
+    label_text = re.compile(r'^([A-Fa-fＡ-Ｆａ-ｆ])\s*[.、,，:：)）]?\s*(.+?)\s*$')
+    starts_label = re.compile(r'^[A-Fa-fＡ-Ｆａ-ｆ]\s*[.、,，:：)）]?\s*\S')
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        m_only = label_only.match(line)
+        if m_only:
+            k = _ascii_letter(m_only.group(1))
+            i += 1
+            buf = []
+            while i < len(lines) and not starts_label.match(lines[i]) and not label_only.match(lines[i]):
+                buf.append(lines[i])
+                i += 1
+            if buf:
+                opts[k] = ''.join(buf)
             continue
-        m = re.match(r'^([A-Fa-fＡ-Ｆａ-ｆ])\s*[.、,，:：)）]?\s*(.+?)\s*$', line)
-        if not m:
-            continue
-        k = m.group(1)
-        if 'Ａ' <= k <= 'Ｆ' or 'ａ' <= k <= 'ｆ':
-            k = chr(ord(k) - 0xFEE0)
-        k = k.upper()
-        t = m.group(2).strip()
-        if len(t) >= 2:
-            opts[k] = t
+        m = label_text.match(line)
+        if m:
+            k = _ascii_letter(m.group(1))
+            t = m.group(2).strip()
+            if len(t) >= 2:
+                opts[k] = t
+        i += 1
     return opts
 
 
@@ -148,8 +166,7 @@ def answer(text):
         head = "答案：%s（%s）" % ('、'.join(letters), ans_text)
     else:
         head = "答案：%s" % ans_text
-    return "%s\n\n#%s · %s  匹配度 %d%%\n%s" % (
-        head, d['n'], d['t'], int(r * 100), d['q'][:90])
+    return head
 
 
 def main():
