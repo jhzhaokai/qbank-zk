@@ -168,7 +168,8 @@ def main():
             return 1
     text = raw
     try:
-        dec = base64.b64decode(raw, validate=True).decode('utf-8')
+        clean = re.sub(r'\s+', '', raw)
+        dec = base64.b64decode(clean, validate=True).decode('utf-8')
         if dec.strip():
             text = dec
     except Exception:
